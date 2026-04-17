@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blob Character Builder</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --bg: #0b0b0d;
+      --panel: #15161a;
+      --panel-2: #1d1f24;
+      --line: #2b2f36;
+      --text: #f2f3f5;
+      --muted: #9aa3b2;
+      --accent: #71b8f2;
+      --accent-2: #e78ed0;
+      --shadow: rgba(0,0,0,.28);
+    }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, Pretendard, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    body {
+      display: grid;
+      grid-template-columns: 340px 1fr 270px;
+      overflow: hidden;
+    }
+    .panel {
+      background: var(--panel);
+      border-right: 1px solid var(--line);
+      overflow: auto;
+      padding: 18px 18px 120px;
+    }
+    .panel.right {
+      border-right: 0;
+      border-left: 1px solid var(--line);
+      background: #111317;
+    }
+    .main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .topbar {
+      height: 58px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      background: rgba(13,14,18,.95);
+      backdrop-filter: blur(8px);
+    }
+    .title-wrap h1 {
+      margin: 0;
+      font-size: 15px;
+      letter-spacing: .06em;
+    }
+    .title-wrap p {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    button, select, input[type="text"] {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      height: 36px;
+      padding: 0 12px;
+      font: inherit;
+    }
+    button {
+      cursor: pointer;
+      transition: .16s ease;
+    }
+    button:hover { border-color: #4a5361; transform: translateY(-1px); }
+    .primary { background: #212836; border-color: #31425d; }
+    .stage-btns {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+      background: #0e1014;
+    }
+    .stage-btn {
+      min-width: 0;
+      height: 50px;
+      border-radius: 14px;
+      text-align: left;
+      padding: 8px 10px;
+    }
+    .stage-btn .s1 { display: block; font-size: 11px; color: var(--muted); }
+    .stage-btn .s2 { display: block; font-size: 13px; font-weight: 700; margin-top: 2px; }
+    .stage-btn.active { border-color: #628fc8; box-shadow: inset 0 0 0 1px #628fc8; }
+    .canvas-wrap {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr;
+      place-items: center;
+      background:
+        radial-gradient(circle at 50% 35%, rgba(255,255,255,.03), transparent 38%),
+        linear-gradient(180deg, #0c0d11 0%, #090a0d 100%);
+      padding: 20px;
+      overflow: auto;
+    }
+    .card {
+      width: min(760px, 100%);
+      background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,.01));
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      padding: 20px;
+      box-shadow: 0 18px 60px rgba(0,0,0,.28);
+    }
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+      align-items: end;
+      flex-wrap: wrap;
+    }
+    .meta .left b { font-size: 18px; }
+    .meta .left div { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .meta .right { color: var(--muted); font-size: 12px; }
+    #stageDesc {
+      color: #c7cbd2;
+      font-size: 13px;
+      line-height: 1.6;
+      margin: 0 0 18px;
+    }
+    svg {
+      width: 100%;
+      max-width: 720px;
+      aspect-ratio: 1 / 1;
+      display: block;
+      margin: 0 auto;
+    }
+    .section { margin-top: 18px; }
+    .section:first-child { margin-top: 0; }
+    .section h3 {
+      margin: 0 0 10px;
+      font-size: 11px;
+      color: #c7cfdb;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .control {
+      display: grid;
+      grid-template-columns: 104px 1fr 44px;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .control label {
+      font-size: 12px;
+      color: #d4d8df;
+    }
+    .control output {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+    .mini {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+    .swatch {
+      width: 14px; height: 14px; border-radius: 50%; display: inline-block; margin-right: 8px; border: 1px solid rgba(255,255,255,.15);
+    }
+    .preset-list {
+      display: grid;
+      gap: 8px;
+    }
+    .preset-btn {
+      text-align: left;
+      height: auto;
+      padding: 10px 12px;
+      border-radius: 14px;
+    }
+    .preset-btn strong { display: block; font-size: 13px; }
+    .preset-btn span { font-size: 12px; color: var(--muted); }
+    @media (max-width: 1200px) {
+      body { grid-template-columns: 300px 1fr; }
+      .panel.right { display: none; }
+    }
+    @media (max-width: 860px) {
+      body { grid-template-columns: 1fr; }
+      .panel { display: none; }
+      .stage-btns { grid-template-columns: repeat(2, 1fr); }
+      .topbar { height: auto; padding: 12px; align-items: start; gap: 10px; flex-direction: column; }
+      .toolbar { justify-content: start; }
+    }
+  </style>
+</head>
+<body>
+  <aside class="panel">
+    <div class="section">
+      <h3>Preset</h3>
+      <div class="preset-list">
+        <button class="preset-btn" onclick="applyPreset('merry')"><strong>첨부 이미지 매칭</strong><span>업로드된 블루 캐릭터에 맞춘 기본 세팅</span></button>
+        <button class="preset-btn" onclick="applyPreset('sleepy')"><strong>졸린 타입</strong><span>눈꺼풀과 입꼬리 하강</span></button>
+        <button class="preset-btn" onclick="applyPreset('angry')"><strong>화난 타입</strong><span>눈썹 각도와 입매 강화</span></button>
+        <button class="preset-btn" onclick="applyPreset('spark')"><strong>발현 타입</strong><span>파츠와 glow 추가</span></button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>Body</h3>
+      <div id="bodyControls"></div>
+    </div>
+
+    <div class="section">
+      <h3>Face</h3>
+      <div id="faceControls"></div>
+    </div>
+
+    <div class="section">
+      <h3>Colors & FX</h3>
+      <div id="colorControls"></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div class="title-wrap">
+        <h1>BLOB CHARACTER BUILDER</h1>
+        <p>실루엣 · 시선 · 눈썹 · 입매 · 코 · 발광 · 파츠까지 세분화한 커스터마이징</p>
+      </div>
+      <div class="toolbar">
+        <select id="archetypeSelect" onchange="setArchetype(this.value)">
+          <option value="merry">Merry Clone</option>
+          <option value="soft">Soft Bloom</option>
+          <option value="stable">Stable Moss</option>
+        </select>
+        <input id="seedInput" type="text" value="240416" />
+        <button onclick="randomizeSeed()">랜덤 시드</button>
+        <button onclick="randomizeCharacter()">랜덤 조합</button>
+        <button class="primary" onclick="downloadSVG()">SVG 저장</button>
+      </div>
+    </div>
+
+    <div class="stage-btns" id="stageBtns"></div>
+
+    <div class="canvas-wrap">
+      <div class="card">
+        <div class="meta">
+          <div class="left">
+            <b id="characterName">MERRY CLONE</b>
+            <div id="characterSub">DAY 1 · 첨부 이미지 기준 세팅</div>
+          </div>
+          <div class="right">커스터마이징 가능한 HTML 프로토타입</div>
+        </div>
+        <p id="stageDesc"></p>
+        <svg id="svg" viewBox="0 0 720 720" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+    </div>
+  </main>
+
+  <aside class="panel right">
+    <div class="section">
+      <h3>Current Summary</h3>
+      <div class="mini" id="summary"></div>
+    </div>
+    <div class="section">
+      <h3>Color</h3>
+      <div class="mini" id="colorSummary"></div>
+    </div>
+    <div class="section">
+      <h3>Tips</h3>
+      <div class="mini">
+        눈을 더 살아있게 보이게 하려면 <b>시선 X/Y</b>, <b>홍채 크기</b>, <b>눈꺼풀</b>, <b>눈썹 각도</b>를 같이 조절하는 게 좋아.<br/><br/>
+        귀엽게 만들려면 몸통 대비 <b>눈 높이</b>를 조금 올리고, <b>코 크기</b>는 작게, <b>입 스마일</b>은 양수로 두면 안정적이야.<br/><br/>
+        첨부 레퍼런스 같은 형태는 <b>상단 굴곡</b>, <b>측면 돌출</b>, <b>로브 수</b>를 중심으로 잡으면 빨리 가까워져.
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    const NS = 'http://www.w3.org/2000/svg';
+    const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+    const fmt = n => (Math.round(n * 100) / 100).toFixed(2);
+
+    function mulberry32(seed) {
+      let t = seed >>> 0;
+      return function() {
+        t += 0x6D2B79F5;
+        let r = Math.imul(t ^ t >>> 15, 1 | t);
+        r ^= r + Math.imul(r ^ r >>> 7, 61 | r);
+        return ((r ^ r >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    const stageData = [
+      { key: 'start', day: 1, title: '01. 시작', desc: '기본 구조만 있는 단계. 표정과 실루엣의 기초 성격이 보이는 상태.' },
+      { key: 'accumulate', day: 8, title: '02. 기록 축적', desc: '기억이 쌓이며 일부 파츠가 생기고 외곽의 리듬이 미세하게 흔들리기 시작한다.' },
+      { key: 'expand', day: 22, title: '03. 구조 확장', desc: '몸체 레이어가 늘어나고 상단과 측면의 구조가 더 적극적으로 확장된다.' },
+      { key: 'awaken', day: 40, title: '04. 발현', desc: '내부 에너지가 밖으로 드러난 단계. glow와 파티클, 비대칭이 강해진다.' },
+      { key: 'mutate', day: 75, title: '05. 변이', desc: '고유 아이덴티티가 새로운 실루엣으로 굳어지는 상태. 파츠가 명확히 분화된다.' }
+    ];
+
+    const archetypes = {
+      merry: {
+        name: 'MERRY CLONE',
+        params: {
+          bodyScale: 0.96, topDip: 0.26, sideBulge: 0.62, lowerBulge: 0.10, lobeCount: 6, lobeAmp: 0.15, asym: 0.00,
+          bodyRound: 0.82, bodyNoise: 0.01, antenna: 0.00, antennaCount: 0, legHeight: 0.19, legGap: 0.10, footWidth: 0.10,
+          eyeY: -0.01, eyeGap: 0.09, eyeWidth: 0.020, eyeHeight: 0.050, gazeX: 0.00, gazeY: 0.00,
+          irisSize: 0.12, pupilSize: 0.92, eyelid: 0.00, browAngle: 0.00, browLift: 0.00,
+          mouthY: 0.10, mouthWidth: 0.09, mouthSmile: 0.36, mouthOpen: 0.00, mouthTilt: 0.00,
+          noseY: 0.03, noseSize: 0.010, noseWidth: 0.012, noseType: 0,
+          hue: 207, sat: 66, lit: 60, accentHue: 207, accentSat: 66, accentLit: 60,
+          glow: 0.00, particles: 0.00, accentPatch: 0.00, layerEcho: 0.00
+        }
+      },
+      soft: {
+        name: 'SOFT BLOOM',
+        params: {
+          bodyScale: 1.02, topDip: 0.38, sideBulge: 0.45, lowerBulge: 0.08, lobeCount: 5, lobeAmp: 0.12, asym: -0.02,
+          bodyRound: 0.78, bodyNoise: 0.04, antenna: 0.0, antennaCount: 0, legHeight: 0.2, legGap: 0.1, footWidth: 0.11,
+          eyeY: -0.03, eyeGap: 0.1, eyeWidth: 0.045, eyeHeight: 0.055, gazeX: 0.01, gazeY: 0.0,
+          irisSize: 0.28, pupilSize: 0.6, eyelid: 0.15, browAngle: -0.02, browLift: 0.03,
+          mouthY: 0.1, mouthWidth: 0.1, mouthSmile: 0.28, mouthOpen: 0.02, mouthTilt: 0,
+          noseY: 0.035, noseSize: 0.014, noseWidth: 0.014, noseType: 1,
+          hue: 330, sat: 76, lit: 72, accentHue: 42, accentSat: 84, accentLit: 66,
+          glow: 0.08, particles: 0.05, accentPatch: 0.12, layerEcho: 0.03
+        }
+      },
+      stable: {
+        name: 'STABLE MOSS',
+        params: {
+          bodyScale: 0.98, topDip: 0.2, sideBulge: 0.42, lowerBulge: 0.22, lobeCount: 4, lobeAmp: 0.16, asym: 0.06,
+          bodyRound: 0.58, bodyNoise: 0.05, antenna: 0.15, antennaCount: 1, legHeight: 0.23, legGap: 0.1, footWidth: 0.12,
+          eyeY: -0.01, eyeGap: 0.1, eyeWidth: 0.036, eyeHeight: 0.058, gazeX: 0.02, gazeY: -0.01,
+          irisSize: 0.27, pupilSize: 0.66, eyelid: 0.05, browAngle: 0.05, browLift: -0.01,
+          mouthY: 0.09, mouthWidth: 0.105, mouthSmile: 0.2, mouthOpen: 0.01, mouthTilt: 0,
+          noseY: 0.03, noseSize: 0.016, noseWidth: 0.018, noseType: 2,
+          hue: 6, sat: 67, lit: 56, accentHue: 147, accentSat: 71, accentLit: 41,
+          glow: 0.02, particles: 0.03, accentPatch: 0.18, layerEcho: 0.05
+        }
+      }
+    };
+
+    const controls = [
+      ['Body', [
+        ['bodyScale', '몸 크기', 0.78, 1.25, 0.01],
+        ['topDip', '상단 굴곡', 0, 0.7, 0.01],
+        ['sideBulge', '측면 돌출', 0, 0.9, 0.01],
+        ['lowerBulge', '하단 볼륨', 0, 0.5, 0.01],
+        ['lobeCount', '로브 수', 3, 9, 1],
+        ['lobeAmp', '로브 강도', 0, 0.4, 0.01],
+        ['bodyRound', '라운드감', 0.3, 0.95, 0.01],
+        ['bodyNoise', '윤곽 노이즈', 0, 0.18, 0.01],
+        ['asym', '비대칭', -0.22, 0.22, 0.01],
+        ['antenna', '촉수 길이', 0, 0.55, 0.01],
+        ['antennaCount', '촉수 수', 0, 3, 1],
+        ['legHeight', '다리 길이', 0.1, 0.35, 0.01],
+        ['legGap', '다리 간격', 0.05, 0.2, 0.01],
+        ['footWidth', '발 너비', 0.06, 0.2, 0.01]
+      ]],
+      ['Face', [
+        ['eyeY', '눈 높이', -0.12, 0.08, 0.01],
+        ['eyeGap', '눈 간격', 0.05, 0.18, 0.01],
+        ['eyeWidth', '눈 가로', 0.015, 0.085, 0.001],
+        ['eyeHeight', '눈 세로', 0.02, 0.12, 0.001],
+        ['gazeX', '시선 X', -0.08, 0.08, 0.01],
+        ['gazeY', '시선 Y', -0.08, 0.08, 0.01],
+        ['irisSize', '홍채 크기', 0.08, 0.6, 0.01],
+        ['pupilSize', '동공 비율', 0.2, 0.92, 0.01],
+        ['eyelid', '눈꺼풀', -0.2, 0.5, 0.01],
+        ['browAngle', '눈썹 각도', -0.7, 0.7, 0.01],
+        ['browLift', '눈썹 높이', -0.08, 0.1, 0.01],
+        ['mouthY', '입 높이', 0.02, 0.2, 0.01],
+        ['mouthWidth', '입 가로', 0.04, 0.18, 0.01],
+        ['mouthSmile', '입 웃음값', -0.9, 0.9, 0.01],
+        ['mouthOpen', '입 벌림', 0, 0.18, 0.01],
+        ['mouthTilt', '입 기울기', -0.15, 0.15, 0.01],
+        ['noseY', '코 높이', -0.02, 0.12, 0.01],
+        ['noseSize', '코 크기', 0, 0.05, 0.001],
+        ['noseWidth', '코 가로', 0.006, 0.04, 0.001]
+      ]],
+      ['Color', [
+        ['hue', '몸 색상', 0, 360, 1],
+        ['sat', '몸 채도', 20, 100, 1],
+        ['lit', '몸 명도', 20, 90, 1],
+        ['accentHue', '보조 색상', 0, 360, 1],
+        ['accentSat', '보조 채도', 10, 100, 1],
+        ['accentLit', '보조 명도', 20, 90, 1],
+        ['accentPatch', '보조 패치', 0, 0.5, 0.01],
+        ['layerEcho', '레이어 잔상', 0, 0.22, 0.01],
+        ['glow', '글로우', 0, 1, 0.01],
+        ['particles', '파티클', 0, 1, 0.01]
+      ]]
+    ];
+
+    const state = {
+      seed: 240416,
+      archetype: 'merry',
+      stage: 0,
+      p: JSON.parse(JSON.stringify(archetypes.merry.params))
+    };
+
+    function createControl(target, key, label, min, max, step) {
+      const wrap = document.createElement('div');
+      wrap.className = 'control';
+      wrap.innerHTML = `
+        <label for="c_${key}">${label}</label>
+        <input id="c_${key}" type="range" min="${min}" max="${max}" step="${step}" value="${state.p[key]}">
+        <output id="o_${key}">${state.p[key]}</output>
+      `;
+      const input = wrap.querySelector('input');
+      input.addEventListener('input', () => {
+        state.p[key] = parseFloat(input.value);
+        wrap.querySelector('output').value = input.value;
+        render();
+      });
+      target.appendChild(wrap);
+    }
+
+    function buildControls() {
+      for (const [name, group] of controls) {
+        const target = document.getElementById(name === 'Body' ? 'bodyControls' : name === 'Face' ? 'faceControls' : 'colorControls');
+        target.innerHTML = '';
+        group.forEach(args => createControl(target, ...args));
+      }
+    }
+
+    function buildStageButtons() {
+      const el = document.getElementById('stageBtns');
+      el.innerHTML = '';
+      stageData.forEach((stage, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'stage-btn' + (idx === state.stage ? ' active' : '');
+        btn.innerHTML = `<span class="s1">DAY ${stage.day}</span><span class="s2">${stage.title}</span>`;
+        btn.onclick = () => { state.stage = idx; applyStageInfluence(); render(); };
+        el.appendChild(btn);
+      });
+    }
+
+    function catmullRomToBezier(points, close=true) {
+      const pts = close ? [points[points.length-1], ...points, points[0], points[1]] : points;
+      let d = `M ${pts[1].x} ${pts[1].y}`;
+      for (let i = 1; i < pts.length - 2; i++) {
+        const p0 = pts[i-1], p1 = pts[i], p2 = pts[i+1], p3 = pts[i+2];
+        const cp1x = p1.x + (p2.x - p0.x) / 6;
+        const cp1y = p1.y + (p2.y - p0.y) / 6;
+        const cp2x = p2.x - (p3.x - p1.x) / 6;
+        const cp2y = p2.y - (p3.y - p1.y) / 6;
+        d += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
+      }
+      return close ? d + ' Z' : d;
+    }
+
+    function blobPoints(seed, p, stageFactor=0) {
+      const rand = mulberry32(seed);
+      const cx = 360, cy = 330;
+      const baseR = 140 * p.bodyScale;
+      const n = 64;
+      const pts = [];
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+        let r = baseR;
+        const topMask = Math.max(0, -Math.sin(a));
+        const bottomMask = Math.max(0, Math.sin(a));
+        const sideMask = Math.pow(Math.abs(Math.cos(a)), 1.5);
+        r *= 1 + p.sideBulge * sideMask * 0.33 + p.lowerBulge * bottomMask * 0.26;
+        r *= 1 - p.topDip * topMask * 0.26;
+        r *= 1 + Math.sin(a * p.lobeCount + 0.6) * p.lobeAmp;
+        r *= 1 + (rand() - 0.5) * p.bodyNoise + p.asym * Math.cos(a);
+        const squashX = 1 + (1 - p.bodyRound) * 0.25;
+        const squashY = 1 - (1 - p.bodyRound) * 0.15;
+        pts.push({ x: cx + Math.cos(a) * r * squashX, y: cy + Math.sin(a) * r * squashY });
+      }
+      if (stageFactor > 0) {
+        for (let i = 0; i < pts.length; i++) {
+          const t = i / pts.length;
+          pts[i].x += Math.sin(t * Math.PI * 6) * stageFactor * 3;
+          pts[i].y += Math.cos(t * Math.PI * 8) * stageFactor * 3;
+        }
+      }
+      return pts;
+    }
+
+    function make(tag, attrs={}) {
+      const el = document.createElementNS(NS, tag);
+      Object.entries(attrs).forEach(([k,v]) => {
+        if (v !== null && v !== undefined) el.setAttribute(k, v);
+      });
+      return el;
+    }
+
+    function drawBody(svg, p) {
+      const stageFactor = state.stage / 4;
+      const pts = blobPoints(state.seed, p, stageFactor * 2.2);
+      const path = catmullRomToBezier(pts, true);
+
+      const defs = make('defs');
+      const glowFilter = make('filter', { id: 'glow', x: '-40%', y: '-40%', width: '180%', height: '180%' });
+      glowFilter.appendChild(make('feGaussianBlur', { stdDeviation: 18 * p.glow, result: 'b' }));
+      glowFilter.appendChild(make('feMerge', {}));
+      const merge = glowFilter.querySelector('feMerge');
+      merge.appendChild(make('feMergeNode', { in: 'b' }));
+      merge.appendChild(make('feMergeNode', { in: 'SourceGraphic' }));
+      defs.appendChild(glowFilter);
+
+      const shadow = make('filter', { id: 'shadow', x: '-30%', y: '-30%', width: '160%', height: '160%' });
+      shadow.appendChild(make('feDropShadow', { dx: '0', dy: '18', stdDeviation: '18', 'flood-opacity': '0.28' }));
+      defs.appendChild(shadow);
+
+      svg.appendChild(defs);
+
+      if (p.glow > 0.02) {
+        const aura = make('path', { d: path, fill: `hsla(${p.hue}, ${p.sat}%, ${Math.min(85, p.lit + 10)}%, ${0.2 + p.glow * 0.35})`, filter: 'url(#glow)' });
+        aura.setAttribute('transform', 'translate(0 2)');
+        svg.appendChild(aura);
+      }
+
+      if (p.layerEcho > 0.01) {
+        const echo = make('path', { d: path, fill: `hsla(${p.accentHue}, ${p.accentSat}%, ${p.accentLit}%, ${0.25 + p.layerEcho})` });
+        echo.setAttribute('transform', `translate(${-12 + state.stage * 2} ${6 + state.stage * 4}) scale(${1 - p.layerEcho * 0.15})`);
+        svg.appendChild(echo);
+      }
+
+      const body = make('path', {
+        d: path,
+        fill: `hsl(${p.hue} ${p.sat}% ${p.lit}%)`,
+        filter: 'url(#shadow)'
+      });
+      svg.appendChild(body);
+
+      const clip = make('clipPath', { id: 'bodyClip' });
+      clip.appendChild(make('path', { d: path }));
+      svg.appendChild(clip);
+
+      if (p.accentPatch > 0.01) {
+        const accentGroup = make('g', { 'clip-path': 'url(#bodyClip)' });
+        const patches = 1 + Math.round(state.stage * 0.8);
+        const rand = mulberry32(state.seed + 333);
+        for (let i = 0; i < patches; i++) {
+          const px = 290 + rand() * 160;
+          const py = 250 + rand() * 150;
+          const rx = 22 + rand() * 60 * p.accentPatch;
+          const ry = 18 + rand() * 48 * p.accentPatch;
+          accentGroup.appendChild(make('ellipse', {
+            cx: px,
+            cy: py,
+            rx,
+            ry,
+            fill: `hsla(${p.accentHue}, ${p.accentSat}%, ${p.accentLit}%, ${0.55 + rand() * 0.2})`,
+            transform: `rotate(${rand() * 40 - 20} ${px} ${py})`
+          }));
+        }
+        svg.appendChild(accentGroup);
+      }
+
+      drawLegs(svg, p);
+      drawAntenna(svg, p);
+      if (p.particles > 0.01) drawParticles(svg, p);
+    }
+
+    function drawLegs(svg, p) {
+      const y = 460;
+      const gap = 58 + p.legGap * 130;
+      const h = 38 + p.legHeight * 120;
+      const legW = 14;
+      const footW = 26 + p.footWidth * 80;
+      [360 - gap / 2, 360 + gap / 2].forEach(x => {
+        svg.appendChild(make('rect', { x: x - legW / 2, y, width: legW, height: h, rx: 10, fill: '#0b0b0d' }));
+        svg.appendChild(make('ellipse', { cx: x, cy: y + h + 8, rx: footW / 2, ry: 9, fill: '#0b0b0d' }));
+      });
+    }
+
+    function drawAntenna(svg, p) {
+      const count = Math.round(p.antennaCount);
+      if (count < 1 || p.antenna < 0.01) return;
+      const positions = [0, -1, 1].slice(0, count);
+      positions.forEach((dir) => {
+        const x1 = 360 + dir * 80;
+        const y1 = 224;
+        const x2 = x1 + dir * (18 + p.antenna * 70);
+        const y2 = y1 - (32 + p.antenna * 110);
+        const ctrlX = x1 + dir * 12;
+        const ctrlY = y1 - 26;
+        const path = make('path', {
+          d: `M ${x1} ${y1} Q ${ctrlX} ${ctrlY} ${x2} ${y2}`,
+          fill: 'none',
+          stroke: `hsl(${state.p.hue} ${state.p.sat}% ${Math.max(20, state.p.lit - 8)}%)`,
+          'stroke-width': 14,
+          'stroke-linecap': 'round'
+        });
+        svg.appendChild(path);
+        svg.appendChild(make('circle', {
+          cx: x2,
+          cy: y2,
+          r: 16 + p.antenna * 10,
+          fill: `hsl(${state.p.accentHue} ${state.p.accentSat}% ${state.p.accentLit}%)`
+        }));
+      });
+    }
+
+    function drawParticles(svg, p) {
+      const g = make('g', { opacity: 0.9 });
+      const rand = mulberry32(state.seed + 999);
+      const count = Math.round(4 + p.particles * 18 + state.stage * 2);
+      for (let i = 0; i < count; i++) {
+        const a = rand() * Math.PI * 2;
+        const d = 175 + rand() * 90;
+        const x = 360 + Math.cos(a) * d;
+        const y = 328 + Math.sin(a) * d;
+        const r = 3 + rand() * (4 + p.particles * 7);
+        const c = i % 3 === 0 ? state.p.accentHue : state.p.hue;
+        g.appendChild(make('circle', {
+          cx: x, cy: y, r,
+          fill: `hsla(${c}, 90%, 72%, ${0.5 + rand() * 0.35})`,
+          filter: state.p.glow > 0.08 ? 'url(#glow)' : null
+        }));
+      }
+      svg.appendChild(g);
+    }
+
+    function drawFace(svg, p) {
+      const cx = 360, cy = 330;
+      const eyeY = cy + p.eyeY * 180;
+      const eyeGap = 32 + p.eyeGap * 140;
+      const eyeW = 4 + p.eyeWidth * 110;
+      const eyeH = 8 + p.eyeHeight * 120;
+      const irisR = Math.max(2.2, eyeW * p.irisSize);
+      const pupilR = irisR * p.pupilSize;
+      const gazeX = p.gazeX * eyeW * 1.2;
+      const gazeY = p.gazeY * eyeH * 1.2;
+
+      [[cx - eyeGap, eyeY], [cx + eyeGap, eyeY]].forEach(([x, y], idx) => {
+        const group = make('g');
+        const eyeWhite = make('ellipse', { cx: x, cy: y, rx: eyeW, ry: eyeH, fill: '#ffffff' });
+        const clip = make('clipPath', { id: `eyeClip_${idx}` });
+        clip.appendChild(make('ellipse', { cx: x, cy: y, rx: eyeW, ry: eyeH }));
+        svg.appendChild(clip);
+        group.appendChild(eyeWhite);
+        const irisGroup = make('g', { 'clip-path': `url(#eyeClip_${idx})` });
+        irisGroup.appendChild(make('circle', { cx: x + gazeX, cy: y + gazeY, r: irisR, fill: '#111111' }));
+        irisGroup.appendChild(make('circle', { cx: x + gazeX, cy: y + gazeY, r: pupilR, fill: '#050505' }));
+        irisGroup.appendChild(make('circle', { cx: x + gazeX - irisR * 0.28, cy: y + gazeY - irisR * 0.32, r: Math.max(1.2, irisR * 0.18), fill: '#ffffff', opacity: 0.82 }));
+        group.appendChild(irisGroup);
+
+        if (Math.abs(p.eyelid) > 0.01) {
+          const lidH = eyeH * clamp(p.eyelid, -0.4, 0.7);
+          if (p.eyelid > 0) {
+            group.appendChild(make('rect', { x: x - eyeW - 2, y: y - eyeH - 2, width: eyeW * 2 + 4, height: lidH + eyeH + 2, fill: `hsl(${p.hue} ${p.sat}% ${p.lit}%)` }));
+          } else {
+            group.appendChild(make('rect', { x: x - eyeW - 2, y: y + lidH, width: eyeW * 2 + 4, height: eyeH * 2 + 4, fill: `hsl(${p.hue} ${p.sat}% ${p.lit}%)` }));
+          }
+        }
+        svg.appendChild(group);
+      });
+
+      const browY = eyeY - 28 + p.browLift * 90;
+      const browLen = eyeW * 1.6;
+      const browTilt = p.browAngle * 18;
+      const leftBrow = `M ${cx - eyeGap - browLen} ${browY - browTilt} Q ${cx - eyeGap} ${browY} ${cx - eyeGap + browLen * 0.5} ${browY + browTilt}`;
+      const rightBrow = `M ${cx + eyeGap - browLen * 0.5} ${browY + browTilt} Q ${cx + eyeGap} ${browY} ${cx + eyeGap + browLen} ${browY - browTilt}`;
+      svg.appendChild(make('path', { d: leftBrow, fill: 'none', stroke: '#111111', 'stroke-width': 7, 'stroke-linecap': 'round' }));
+      svg.appendChild(make('path', { d: rightBrow, fill: 'none', stroke: '#111111', 'stroke-width': 7, 'stroke-linecap': 'round' }));
+
+      drawNose(svg, p, cx, cy);
+      drawMouth(svg, p, cx, cy);
+    }
+
+    function drawNose(svg, p, cx, cy) {
+      const nx = cx + 4;
+      const ny = cy + p.noseY * 180;
+      const size = p.noseSize * 100;
+      if (size < 1) return;
+      const type = Math.round(archetypes[state.archetype].params.noseType || 0);
+      if (type === 0) {
+        svg.appendChild(make('circle', { cx: nx, cy: ny, r: size * 0.52, fill: '#111111' }));
+      } else if (type === 1) {
+        svg.appendChild(make('ellipse', { cx: nx, cy: ny, rx: p.noseWidth * 80, ry: size * 0.42, fill: '#111111' }));
+      } else {
+        svg.appendChild(make('path', {
+          d: `M ${nx - p.noseWidth * 50} ${ny - size * 0.2} Q ${nx + size * 0.2} ${ny + size * 0.65} ${nx - p.noseWidth * 12} ${ny + size * 0.88}`,
+          fill: 'none', stroke: '#111111', 'stroke-width': 6, 'stroke-linecap': 'round'
+        }));
+      }
+    }
+
+    function drawMouth(svg, p, cx, cy) {
+      const my = cy + p.mouthY * 180;
+      const mw = 36 + p.mouthWidth * 130;
+      const smile = p.mouthSmile * 26;
+      const tilt = p.mouthTilt * 50;
+      const open = p.mouthOpen * 60;
+      const x1 = cx - mw / 2;
+      const x2 = cx + mw / 2;
+      const midX = cx + tilt;
+      const d = `M ${x1} ${my - smile * 0.35} Q ${midX} ${my + smile} ${x2} ${my - smile * 0.35}`;
+      svg.appendChild(make('path', { d, fill: 'none', stroke: '#111111', 'stroke-width': 8, 'stroke-linecap': 'round' }));
+      if (open > 1) {
+        svg.appendChild(make('ellipse', { cx: cx + tilt * 0.15, cy: my + Math.max(6, open * 0.33), rx: mw * 0.18, ry: open * 0.22, fill: '#111111' }));
+      }
+    }
+
+    function renderSummary() {
+      const p = state.p;
+      document.getElementById('summary').innerHTML = `
+        아키타입: <b>${archetypes[state.archetype].name}</b><br/>
+        현재 단계: <b>${stageData[state.stage].title}</b><br/>
+        눈 타입: 시선(${fmt(p.gazeX)}, ${fmt(p.gazeY)}) · 눈꺼풀 ${fmt(p.eyelid)} · 눈썹 ${fmt(p.browAngle)}<br/>
+        입매: 스마일 ${fmt(p.mouthSmile)} · 벌림 ${fmt(p.mouthOpen)} · 기울기 ${fmt(p.mouthTilt)}<br/>
+        실루엣: 로브 ${p.lobeCount}개 · 돌출 ${fmt(p.sideBulge)} · 비대칭 ${fmt(p.asym)}
+      `;
+      document.getElementById('colorSummary').innerHTML = `
+        <span class="swatch" style="background:hsl(${p.hue} ${p.sat}% ${p.lit}%);"></span>몸체 ${Math.round(p.hue)}° / ${Math.round(p.sat)} / ${Math.round(p.lit)}<br/>
+        <span class="swatch" style="background:hsl(${p.accentHue} ${p.accentSat}% ${p.accentLit}%);"></span>보조 ${Math.round(p.accentHue)}° / ${Math.round(p.accentSat)} / ${Math.round(p.accentLit)}<br/>
+        Glow ${fmt(p.glow)} · Particle ${fmt(p.particles)} · Accent ${fmt(p.accentPatch)}
+      `;
+    }
+
+    function applyStageInfluence() {
+      const base = JSON.parse(JSON.stringify(archetypes[state.archetype].params));
+      const s = state.stage;
+      base.layerEcho += s * 0.018;
+      base.glow += s >= 3 ? (s - 2) * 0.16 : 0;
+      base.particles += s >= 1 ? s * 0.08 : 0;
+      base.accentPatch += s * 0.03;
+      base.bodyNoise += s * 0.01;
+      base.asym += s >= 2 ? 0.01 * s : 0;
+      base.antennaCount = clamp(Math.round(base.antennaCount + (s >= 4 ? 1 : 0)), 0, 3);
+      base.antenna = clamp(base.antenna + (s >= 4 ? 0.12 : 0), 0, 0.55);
+      state.p = base;
+      syncControls();
+      buildStageButtons();
+    }
+
+    function syncControls() {
+      Object.entries(state.p).forEach(([key, value]) => {
+        const input = document.getElementById(`c_${key}`);
+        const out = document.getElementById(`o_${key}`);
+        if (input) input.value = value;
+        if (out) out.value = value;
+      });
+    }
+
+    function render() {
+      buildStageButtons();
+      const stage = stageData[state.stage];
+      document.getElementById('characterName').textContent = archetypes[state.archetype].name;
+      document.getElementById('characterSub').textContent = `DAY ${stage.day} · ${stage.title.replace(/^\d+\.\s*/, '')}`;
+      document.getElementById('stageDesc').textContent = stage.desc;
+      document.getElementById('archetypeSelect').value = state.archetype;
+      const svg = document.getElementById('svg');
+      svg.innerHTML = '';
+      drawBody(svg, state.p);
+      drawFace(svg, state.p);
+      renderSummary();
+    }
+
+    function setArchetype(key) {
+      state.archetype = key;
+      applyStageInfluence();
+      render();
+    }
+
+    function randomizeSeed() {
+      state.seed = Math.floor(Math.random() * 999999);
+      document.getElementById('seedInput').value = state.seed;
+      render();
+    }
+
+    function randomizeCharacter() {
+      const seed = parseInt(document.getElementById('seedInput').value || state.seed, 10) || state.seed;
+      state.seed = seed;
+      const rand = mulberry32(seed);
+      Object.keys(state.p).forEach(key => {
+        const input = document.getElementById(`c_${key}`);
+        if (!input) return;
+        const min = parseFloat(input.min);
+        const max = parseFloat(input.max);
+        const step = parseFloat(input.step || '0.01');
+        let value = min + rand() * (max - min);
+        if (step >= 1) value = Math.round(value);
+        else value = Math.round(value / step) * step;
+        state.p[key] = parseFloat(value.toFixed(3));
+      });
+      syncControls();
+      render();
+    }
+
+    function applyPreset(type) {
+      const p = state.p;
+      if (type === 'merry') {
+        state.archetype = 'merry';
+        state.stage = 0;
+        applyStageInfluence();
+      }
+      if (type === 'sleepy') {
+        p.eyelid = 0.34; p.browAngle = -0.08; p.browLift = 0.03; p.mouthSmile = 0.12; p.mouthOpen = 0.0; p.gazeY = 0.03; p.eyeHeight = 0.04;
+      }
+      if (type === 'angry') {
+        p.eyelid = 0.06; p.browAngle = 0.32; p.browLift = -0.01; p.mouthSmile = -0.22; p.mouthOpen = 0.03; p.gazeX = 0.02; p.eyeWidth = 0.032;
+      }
+      if (type === 'spark') {
+        p.glow = 0.55; p.particles = 0.68; p.accentPatch = 0.28; p.layerEcho = 0.12; p.antennaCount = 2; p.antenna = 0.32;
+      }
+      syncControls();
+      render();
+    }
+
+    function downloadSVG() {
+      const svg = document.getElementById('svg');
+      const source = new XMLSerializer().serializeToString(svg);
+      const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${archetypes[state.archetype].name.toLowerCase().replace(/\s+/g,'-')}-${stageData[state.stage].key}.svg`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 300);
+    }
+
+    buildControls();
+    buildStageButtons();
+    applyStageInfluence();
+    render();
+  </script>
+</body>
+</html>
